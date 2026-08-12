@@ -267,6 +267,12 @@
 
         <div style="text-align: center; color: #666; font-size: 0.8rem; margin-top: 5px; margin-bottom: 5px;">BASS LEVEL
         </div>
+        <div
+            style="background: #333; height: 10px; width: 100%; border-radius: 5px; margin: 20px 0; position: relative; overflow: hidden;">
+            <div id="bassBar"
+                style="background: var(--primary-color); height: 100%; width: 50%; transition: width 0.3s;"></div>
+        </div>
+        <div style="font-size: 0.8rem; margin-bottom: 20px;">Bass (Estimated): <span id="bassText">9/18</span></div>
         <div class="controls">
             <button class="btn" onclick="sendCommand('bass_down')">
                 <span>Bass ➖</span>
@@ -397,6 +403,15 @@
         const connectionStatus = document.getElementById('connectionStatus');
         const volBar = document.getElementById('volBar');
         const volText = document.getElementById('volText');
+        const bassBar = document.getElementById('bassBar');
+        const bassText = document.getElementById('bassText');
+        const BASS_MAX = 18;
+
+        function applyBassLevel(bass, bassMax) {
+            const max = bassMax || BASS_MAX;
+            bassBar.style.width = Math.round((bass / max) * 100) + "%";
+            bassText.innerText = bass + "/" + max;
+        }
 
         function sendCommand(command) {
             fetch(`/api/${command}`, { method: 'POST' })
@@ -405,6 +420,13 @@
                     if (data.success) {
                         statusText.innerText = "Command sent: " + command;
                         statusText.style.color = "var(--success-color)";
+                        if (data.volume !== undefined) {
+                            volBar.style.width = data.volume + "%";
+                            volText.innerText = data.volume + "%";
+                        }
+                        if (data.bass !== undefined) {
+                            applyBassLevel(data.bass, data.bass_max);
+                        }
                         setTimeout(updateStatus, 500);
                     } else {
                         statusText.innerText = "Error: " + data.error;
@@ -441,6 +463,10 @@
                     if (data.volume !== undefined) {
                         volBar.style.width = data.volume + "%";
                         volText.innerText = data.volume + "%";
+                    }
+
+                    if (data.bass !== undefined) {
+                        applyBassLevel(data.bass, data.bass_max);
                     }
                 })
                 .catch(console.error);

@@ -53,6 +53,10 @@ class Z407Remote:
         self.client = BleakClient(address)
         self.connected = False
         self.current_volume = 50 # Start estimation at 50%
+        # Bass is relative BLE up/down only; speakers beep at max (18) and zero at 0.
+        self.current_bass = 9  # Mid estimate until calibrated against the hardware
+        self.BASS_MIN = 0
+        self.BASS_MAX = 18
 
     async def connect(self):
         print(f"Connecting to {self.address}...")
@@ -137,8 +141,14 @@ class Z407Remote:
         pyautogui.press('volumemute')
 
     # New commands
-    async def bass_up(self): await self._send_command("8000")
-    async def bass_down(self): await self._send_command("8001")
+    async def bass_up(self):
+        await self._send_command("8000")
+        self.current_bass = min(self.BASS_MAX, self.current_bass + 1)
+
+    async def bass_down(self):
+        await self._send_command("8001")
+        self.current_bass = max(self.BASS_MIN, self.current_bass - 1)
+
     async def next_track_speaker(self): await self._send_command("8005")
     async def prev_track_speaker(self): await self._send_command("8006")
 
@@ -254,11 +264,18 @@ async def index():
 async def get_status():
     connected = False
     vol = 0
+    bass = 0
     if remote_control:
         if remote_control.connected:
             connected = True
         vol = remote_control.current_volume
-    return api_response({'connected': connected, 'volume': vol})
+        bass = remote_control.current_bass
+    return api_response({
+        'connected': connected,
+        'volume': vol,
+        'bass': bass,
+        'bass_max': 18,
+    })
 
 @app.route('/api/<command>', methods=['POST'])
 async def handle_command(command):
@@ -290,7 +307,12 @@ async def handle_command(command):
         else:
             return api_response({'success': False, 'error': "Unknown command"}, 400)
         
-        return api_response({'success': True})
+        return api_response({
+            'success': True,
+            'volume': remote_control.current_volume,
+            'bass': remote_control.current_bass,
+            'bass_max': remote_control.BASS_MAX,
+        })
     except Exception as e:
         print(f"Command execution error: {e}")
         return api_response({'success': False, 'error': str(e)}, 500)
